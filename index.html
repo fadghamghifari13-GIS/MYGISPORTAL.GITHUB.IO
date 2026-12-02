@@ -1,0 +1,1746 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+		 </head>
+	header {
+	     backround-color: #3182bd;
+		 padding: 1px;
+		 text-align:center;
+		 font-size: 25px;
+		 color: white;
+		 }
+        </style>
+        <title>Tugas Minggu 6_Denpasar</title>
+
+    <body>
+	<Header>
+	<h1>SEBARAN PARIWISATA KOTA DENPASAR</h1>
+	</header>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="data/Penutup_Lahan_1.js"></script>
+        <script src="data/Kota_Denpasar_2.js"></script>
+        <script src="data/Batas_Administrasi_AR_3.js"></script>
+        <script src="data/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-8.755228564707531,115.11489712512504],[-8.58737466065058,115.32235700654375]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    var img = popup._contentNode.querySelector('td img');
+                    if (img) {
+                        // If already loaded (cache), update immediately
+                        if (img.complete && img.naturalHeight > 0) {
+                            popup.update();
+                        } else {
+                            img.addEventListener('load', function() {
+                                popup.update();
+                            });
+                            img.addEventListener('error', function() {
+                                popup.update();
+                            });
+                        }
+                    }
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleRoad_0');
+        map.getPane('pane_GoogleRoad_0').style.zIndex = 400;
+        var layer_GoogleRoad_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleRoad_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleRoad_0;
+        map.addLayer(layer_GoogleRoad_0);
+        function pop_Penutup_Lahan_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">PenutupLhn</th>\
+                        <td>' + (feature.properties['PenutupLhn'] !== null ? autolinker.link(String(feature.properties['PenutupLhn']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Sumber</th>\
+                        <td>' + (feature.properties['Sumber'] !== null ? autolinker.link(String(feature.properties['Sumber']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Penutup_Lahan_1_0(feature) {
+            switch(String(feature.properties['PenutupLhn'])) {
+                case 'Area Parkir':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(136,138,140,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Hamparan Pasir':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(172,153,123,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Kota, Jalur Hijau dan Taman Kota':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(42,97,26,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Mangrove':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(6,68,7,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Jalan':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(76,76,76,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Kolam':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(38,185,204,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Kolam Air Tawar Lainnya':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(20,48,193,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Lahan Terbuka Lainnya':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(157,107,95,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pelabuhan':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(166,104,73,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pengelolaan Limbah':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(171,138,111,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Permukiman dan Tempat Kegiatan':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(193,22,46,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sawah':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(62,214,95,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Stadion & Sarana Olah Raga':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,232,25,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sungai':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(15,96,244,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kota':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,223,69,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tambak Ikan':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(62,253,162,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tegalan/Ladang':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,212,114,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tempat Penimbunan dan Pembuangan Sampah':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(142,131,102,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Terminal':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,169,73,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Waduk':
+                    return {
+                pane: 'pane_Penutup_Lahan_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(29,33,253,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Penutup_Lahan_1');
+        map.getPane('pane_Penutup_Lahan_1').style.zIndex = 401;
+        map.getPane('pane_Penutup_Lahan_1').style['mix-blend-mode'] = 'normal';
+        var layer_Penutup_Lahan_1 = new L.geoJson(json_Penutup_Lahan_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Penutup_Lahan_1',
+            layerName: 'layer_Penutup_Lahan_1',
+            pane: 'pane_Penutup_Lahan_1',
+            onEachFeature: pop_Penutup_Lahan_1,
+            style: style_Penutup_Lahan_1_0,
+        });
+        bounds_group.addLayer(layer_Penutup_Lahan_1);
+        map.addLayer(layer_Penutup_Lahan_1);
+        function pop_Kota_Denpasar_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Objectid</th>\
+                        <td>' + (feature.properties['Objectid'] !== null ? autolinker.link(String(feature.properties['Objectid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kl_dat_das</th>\
+                        <td>' + (feature.properties['Kl_dat_das'] !== null ? autolinker.link(String(feature.properties['Kl_dat_das']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Nm_ruas</th>\
+                        <td>' + (feature.properties['Nm_ruas'] !== null ? autolinker.link(String(feature.properties['Nm_ruas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Thn_data</th>\
+                        <td>' + (feature.properties['Thn_data'] !== null ? autolinker.link(String(feature.properties['Thn_data']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Status_1</th>\
+                        <td>' + (feature.properties['Status_1'] !== null ? autolinker.link(String(feature.properties['Status_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Fungsi</th>\
+                        <td>' + (feature.properties['Fungsi'] !== null ? autolinker.link(String(feature.properties['Fungsi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Mendukung</th>\
+                        <td>' + (feature.properties['Mendukung'] !== null ? autolinker.link(String(feature.properties['Mendukung']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Ura_dukung</th>\
+                        <td>' + (feature.properties['Ura_dukung'] !== null ? autolinker.link(String(feature.properties['Ura_dukung']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kd_bd_pu</th>\
+                        <td>' + (feature.properties['Kd_bd_pu'] !== null ? autolinker.link(String(feature.properties['Kd_bd_pu']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kd_jns_inf</th>\
+                        <td>' + (feature.properties['Kd_jns_inf'] !== null ? autolinker.link(String(feature.properties['Kd_jns_inf']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kd_inf</th>\
+                        <td>' + (feature.properties['Kd_inf'] !== null ? autolinker.link(String(feature.properties['Kd_inf']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Propinsi</th>\
+                        <td>' + (feature.properties['Propinsi'] !== null ? autolinker.link(String(feature.properties['Propinsi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kab_kot</th>\
+                        <td>' + (feature.properties['Kab_kot'] !== null ? autolinker.link(String(feature.properties['Kab_kot']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kecamata_1</th>\
+                        <td>' + (feature.properties['Kecamata_1'] !== null ? autolinker.link(String(feature.properties['Kecamata_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Desa_kel</th>\
+                        <td>' + (feature.properties['Desa_kel'] !== null ? autolinker.link(String(feature.properties['Desa_kel']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Tk_ruas_aw</th>\
+                        <td>' + (feature.properties['Tk_ruas_aw'] !== null ? autolinker.link(String(feature.properties['Tk_ruas_aw']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Tk_ruas_ak</th>\
+                        <td>' + (feature.properties['Tk_ruas_ak'] !== null ? autolinker.link(String(feature.properties['Tk_ruas_ak']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kd_patok</th>\
+                        <td>' + (feature.properties['Kd_patok'] !== null ? autolinker.link(String(feature.properties['Kd_patok']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Km_awal</th>\
+                        <td>' + (feature.properties['Km_awal'] !== null ? autolinker.link(String(feature.properties['Km_awal']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Km_akhir</th>\
+                        <td>' + (feature.properties['Km_akhir'] !== null ? autolinker.link(String(feature.properties['Km_akhir']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Nm_lintas</th>\
+                        <td>' + (feature.properties['Nm_lintas'] !== null ? autolinker.link(String(feature.properties['Nm_lintas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kon_baik</th>\
+                        <td>' + (feature.properties['Kon_baik'] !== null ? autolinker.link(String(feature.properties['Kon_baik']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kon_sdg</th>\
+                        <td>' + (feature.properties['Kon_sdg'] !== null ? autolinker.link(String(feature.properties['Kon_sdg']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kon_rgn</th>\
+                        <td>' + (feature.properties['Kon_rgn'] !== null ? autolinker.link(String(feature.properties['Kon_rgn']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kon_rusak</th>\
+                        <td>' + (feature.properties['Kon_rusak'] !== null ? autolinker.link(String(feature.properties['Kon_rusak']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kon_mntp</th>\
+                        <td>' + (feature.properties['Kon_mntp'] !== null ? autolinker.link(String(feature.properties['Kon_mntp']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kon_t_mntp</th>\
+                        <td>' + (feature.properties['Kon_t_mntp'] !== null ? autolinker.link(String(feature.properties['Kon_t_mntp']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Panjang</th>\
+                        <td>' + (feature.properties['Panjang'] !== null ? autolinker.link(String(feature.properties['Panjang']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Lbr_keras</th>\
+                        <td>' + (feature.properties['Lbr_keras'] !== null ? autolinker.link(String(feature.properties['Lbr_keras']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Lhrt</th>\
+                        <td>' + (feature.properties['Lhrt'] !== null ? autolinker.link(String(feature.properties['Lhrt']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Vcr</th>\
+                        <td>' + (feature.properties['Vcr'] !== null ? autolinker.link(String(feature.properties['Vcr']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Tipe_jln</th>\
+                        <td>' + (feature.properties['Tipe_jln'] !== null ? autolinker.link(String(feature.properties['Tipe_jln']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Mst</th>\
+                        <td>' + (feature.properties['Mst'] !== null ? autolinker.link(String(feature.properties['Mst']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Tipe_keras</th>\
+                        <td>' + (feature.properties['Tipe_keras'] !== null ? autolinker.link(String(feature.properties['Tipe_keras']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Tanah_kri</th>\
+                        <td>' + (feature.properties['Tanah_kri'] !== null ? autolinker.link(String(feature.properties['Tanah_kri']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Macadam</th>\
+                        <td>' + (feature.properties['Macadam'] !== null ? autolinker.link(String(feature.properties['Macadam']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Aspal</th>\
+                        <td>' + (feature.properties['Aspal'] !== null ? autolinker.link(String(feature.properties['Aspal']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Rigid</th>\
+                        <td>' + (feature.properties['Rigid'] !== null ? autolinker.link(String(feature.properties['Rigid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Thn_pen_ak</th>\
+                        <td>' + (feature.properties['Thn_pen_ak'] !== null ? autolinker.link(String(feature.properties['Thn_pen_ak']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Jns_pen</th>\
+                        <td>' + (feature.properties['Jns_pen'] !== null ? autolinker.link(String(feature.properties['Jns_pen']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Koord_x_aw</th>\
+                        <td>' + (feature.properties['Koord_x_aw'] !== null ? autolinker.link(String(feature.properties['Koord_x_aw']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Koord_y_aw</th>\
+                        <td>' + (feature.properties['Koord_y_aw'] !== null ? autolinker.link(String(feature.properties['Koord_y_aw']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Koord_x_ak</th>\
+                        <td>' + (feature.properties['Koord_x_ak'] !== null ? autolinker.link(String(feature.properties['Koord_x_ak']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Koord_y_ak</th>\
+                        <td>' + (feature.properties['Koord_y_ak'] !== null ? autolinker.link(String(feature.properties['Koord_y_ak']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Kota_Denpasar_2_0(feature) {
+            switch(String(feature.properties['Kl_dat_das'])) {
+                case 'Jalan Non Tol':
+                    return {
+                pane: 'pane_Kota_Denpasar_2',
+                opacity: 1,
+                color: 'rgba(255,134,240,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Kota_Denpasar_2');
+        map.getPane('pane_Kota_Denpasar_2').style.zIndex = 402;
+        map.getPane('pane_Kota_Denpasar_2').style['mix-blend-mode'] = 'normal';
+        var layer_Kota_Denpasar_2 = new L.geoJson(json_Kota_Denpasar_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Kota_Denpasar_2',
+            layerName: 'layer_Kota_Denpasar_2',
+            pane: 'pane_Kota_Denpasar_2',
+            onEachFeature: pop_Kota_Denpasar_2,
+            style: style_Kota_Denpasar_2_0,
+        });
+        bounds_group.addLayer(layer_Kota_Denpasar_2);
+        map.addLayer(layer_Kota_Denpasar_2);
+        function pop_Batas_Administrasi_AR_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Desa_Lurah</th>\
+                        <td>' + (feature.properties['Desa_Lurah'] !== null ? autolinker.link(String(feature.properties['Desa_Lurah']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kecamatan</th>\
+                        <td>' + (feature.properties['Kecamatan'] !== null ? autolinker.link(String(feature.properties['Kecamatan']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Kota</th>\
+                        <td>' + (feature.properties['Kota'] !== null ? autolinker.link(String(feature.properties['Kota']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">LuasHA</th>\
+                        <td>' + (feature.properties['LuasHA'] !== null ? autolinker.link(String(feature.properties['LuasHA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Batas_Administrasi_AR_3_0() {
+            return {
+                pane: 'pane_Batas_Administrasi_AR_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Batas_Administrasi_AR_3');
+        map.getPane('pane_Batas_Administrasi_AR_3').style.zIndex = 403;
+        map.getPane('pane_Batas_Administrasi_AR_3').style['mix-blend-mode'] = 'normal';
+        var layer_Batas_Administrasi_AR_3 = new L.geoJson(json_Batas_Administrasi_AR_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Batas_Administrasi_AR_3',
+            layerName: 'layer_Batas_Administrasi_AR_3',
+            pane: 'pane_Batas_Administrasi_AR_3',
+            onEachFeature: pop_Batas_Administrasi_AR_3,
+            style: style_Batas_Administrasi_AR_3_0,
+        });
+        bounds_group.addLayer(layer_Batas_Administrasi_AR_3);
+        map.addLayer(layer_Batas_Administrasi_AR_3);
+        function pop_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">x</th>\
+                        <td>' + (feature.properties['x'] !== null ? autolinker.link(String(feature.properties['x']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">y</th>\
+                        <td>' + (feature.properties['y'] !== null ? autolinker.link(String(feature.properties['y']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">No</th>\
+                        <td>' + (feature.properties['No'] !== null ? autolinker.link(String(feature.properties['No']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">DTW</th>\
+                        <td>' + (feature.properties['DTW'] !== null ? autolinker.link(String(feature.properties['DTW']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Alamat</th>\
+                        <td>' + (feature.properties['Alamat'] !== null ? autolinker.link(String(feature.properties['Alamat']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_0(feature) {
+            switch(String(feature.properties['DTW'])) {
+                case 'Big Garden Corner':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,239,16,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Desa Budaya Kertalangu':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,239,16,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Duta Orchid Garden':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,239,16,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Ekowisata Subak Anggabaya':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,239,17,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Ekowisata Subak Sembung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,239,17,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Estuari Dam  Tukad Badung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,240,17,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Mangrove':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,240,17,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Kebon Vintage Cars':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,240,18,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Lapangan I Gusti Ngurah Made Agung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,240,18,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Monumen Perjuangan Rakyat Bali':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,240,18,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Muntig Siokan (Dream Island)':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,240,18,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Museum 3D (I Am Bali)':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,240,19,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Museum Bali':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,240,19,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Museum Le Mayeur':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,240,19,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Museum Lukisan Sidik Jari':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,240,19,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai  Tangtu':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,240,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Biaung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,240,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Cemara Alit':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,240,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Duyung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,240,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Karang':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,240,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Kesuma Sari':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,241,21,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Matahari  Terbit':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,241,21,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Mertasari':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,21,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Pengembak':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,21,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Sanur':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,22,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Segara Ayu':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,22,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Serangan':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,22,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Shindu':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,22,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pantai Sukamerta':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,241,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pasar Badung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,241,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pasar Kreneng':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,241,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pasar Kumbasari':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,241,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pasar Sindhu':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,241,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Patung Catur Muka':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,241,24,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Agung Jagatnatha':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,241,24,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Campuhan Windu Segara':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(249,242,24,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Dalem Cemara':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(249,242,24,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Geriya  Tanah Kilap':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(249,242,25,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Luhur Candi Narmada':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(249,242,25,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Maospahit':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(249,242,25,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Petilan Pengerebongan':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(249,242,25,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Pura Sakenan':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(248,242,26,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Puri   Agung Jrokuta':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(248,242,26,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sekaa Barong   & Keris, Sari Wisata Budaya':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(248,242,26,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sekaa Barong   & Keris, Uma Dewi Budaya':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(248,242,26,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sekaa Barong Eka Budhi':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(248,242,26,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Subak Intaran Barat dan  Timur':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(248,242,27,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Subak Kerdung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,242,27,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Budaya   ( Art Center )':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,242,27,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kota Lumintang':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,242,27,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tukad Badung':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,242,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tukad Bindu':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,243,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Turtle Conservation And  Education Center (TCEC)':
+                    return {
+                pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,243,28,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4');
+        map.getPane('pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4').style.zIndex = 404;
+        map.getPane('pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4').style['mix-blend-mode'] = 'normal';
+        var layer_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4 = new L.geoJson(json_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+            layerName: 'layer_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+            pane: 'pane_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4',
+            onEachFeature: pop_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4);
+        map.addLayer(layer_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4);
+        var overlaysTree = [
+            {label: 'Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasar-point<br /><table><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_BigGardenCorner0.png" /></td><td>Big Garden Corner</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_DesaBudayaKertalangu1.png" /></td><td>Desa Budaya Kertalangu</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_DutaOrchidGarden2.png" /></td><td>Duta Orchid Garden</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_EkowisataSubakAnggabaya3.png" /></td><td>Ekowisata Subak Anggabaya</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_EkowisataSubakSembung4.png" /></td><td>Ekowisata Subak Sembung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_EstuariDamTukadBadung5.png" /></td><td>Estuari Dam  Tukad Badung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_HutanMangrove6.png" /></td><td>Hutan Mangrove</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_KebonVintageCars7.png" /></td><td>Kebon Vintage Cars</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_LapanganIGustiNgurahMadeAgung8.png" /></td><td>Lapangan I Gusti Ngurah Made Agung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_MonumenPerjuanganRakyatBali9.png" /></td><td>Monumen Perjuangan Rakyat Bali</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_MuntigSiokanDreamIsland10.png" /></td><td>Muntig Siokan (Dream Island)</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_Museum3DIAmBali11.png" /></td><td>Museum 3D (I Am Bali)</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_MuseumBali12.png" /></td><td>Museum Bali</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_MuseumLeMayeur13.png" /></td><td>Museum Le Mayeur</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_MuseumLukisanSidikJari14.png" /></td><td>Museum Lukisan Sidik Jari</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiTangtu15.png" /></td><td>Pantai  Tangtu</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiBiaung16.png" /></td><td>Pantai Biaung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiCemaraAlit17.png" /></td><td>Pantai Cemara Alit</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiDuyung18.png" /></td><td>Pantai Duyung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiKarang19.png" /></td><td>Pantai Karang</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiKesumaSari20.png" /></td><td>Pantai Kesuma Sari</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiMatahariTerbit21.png" /></td><td>Pantai Matahari  Terbit</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiMertasari22.png" /></td><td>Pantai Mertasari</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiPengembak23.png" /></td><td>Pantai Pengembak</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiSanur24.png" /></td><td>Pantai Sanur</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiSegaraAyu25.png" /></td><td>Pantai Segara Ayu</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiSerangan26.png" /></td><td>Pantai Serangan</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiShindu27.png" /></td><td>Pantai Shindu</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PantaiSukamerta28.png" /></td><td>Pantai Sukamerta</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PasarBadung29.png" /></td><td>Pasar Badung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PasarKreneng30.png" /></td><td>Pasar Kreneng</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PasarKumbasari31.png" /></td><td>Pasar Kumbasari</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PasarSindhu32.png" /></td><td>Pasar Sindhu</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PatungCaturMuka33.png" /></td><td>Patung Catur Muka</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraAgungJagatnatha34.png" /></td><td>Pura Agung Jagatnatha</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraCampuhanWinduSegara35.png" /></td><td>Pura Campuhan Windu Segara</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraDalemCemara36.png" /></td><td>Pura Dalem Cemara</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraGeriyaTanahKilap37.png" /></td><td>Pura Geriya  Tanah Kilap</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraLuhurCandiNarmada38.png" /></td><td>Pura Luhur Candi Narmada</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraMaospahit39.png" /></td><td>Pura Maospahit</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraPetilanPengerebongan40.png" /></td><td>Pura Petilan Pengerebongan</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuraSakenan41.png" /></td><td>Pura Sakenan</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_PuriAgungJrokuta42.png" /></td><td>Puri   Agung Jrokuta</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_SekaaBarongKerisSariWisataBudaya43.png" /></td><td>Sekaa Barong   & Keris, Sari Wisata Budaya</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_SekaaBarongKerisUmaDewiBudaya44.png" /></td><td>Sekaa Barong   & Keris, Uma Dewi Budaya</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_SekaaBarongEkaBudhi45.png" /></td><td>Sekaa Barong Eka Budhi</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_SubakIntaranBaratdanTimur46.png" /></td><td>Subak Intaran Barat dan  Timur</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_SubakKerdung47.png" /></td><td>Subak Kerdung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_TamanBudayaArtCenter48.png" /></td><td>Taman Budaya   ( Art Center )</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_TamanKotaLumintang49.png" /></td><td>Taman Kota Lumintang</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_TukadBadung50.png" /></td><td>Tukad Badung</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_TukadBindu51.png" /></td><td>Tukad Bindu</td></tr><tr><td style="text-align: center;"><img src="legend/Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4_TurtleConservationAndEducationCenterTCEC52.png" /></td><td>Turtle Conservation And  Education Center (TCEC)</td></tr></table>', layer: layer_Data_Spasial_Daya_Tarik_Wisata_Kota_Denpasarpoint_4},
+            {label: '<img src="legend/Batas_Administrasi_AR_3.png" /> Batas_Administrasi_AR', layer: layer_Batas_Administrasi_AR_3},
+            {label: 'Kota_Denpasar<br /><table><tr><td style="text-align: center;"><img src="legend/Kota_Denpasar_2_JalanNonTol0.png" /></td><td>Jalan Non Tol</td></tr></table>', layer: layer_Kota_Denpasar_2},
+            {label: 'Penutup_Lahan<br /><table><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_AreaParkir0.png" /></td><td>Area Parkir</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_HamparanPasir1.png" /></td><td>Hamparan Pasir</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_HutanKotaJalurHijaudanTamanKota2.png" /></td><td>Hutan Kota, Jalur Hijau dan Taman Kota</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_HutanMangrove3.png" /></td><td>Hutan Mangrove</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Jalan4.png" /></td><td>Jalan</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Kolam5.png" /></td><td>Kolam</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_KolamAirTawarLainnya6.png" /></td><td>Kolam Air Tawar Lainnya</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_LahanTerbukaLainnya7.png" /></td><td>Lahan Terbuka Lainnya</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Pelabuhan8.png" /></td><td>Pelabuhan</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_PengelolaanLimbah9.png" /></td><td>Pengelolaan Limbah</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_PermukimandanTempatKegiatan10.png" /></td><td>Permukiman dan Tempat Kegiatan</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Sawah11.png" /></td><td>Sawah</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_StadionSaranaOlahRaga12.png" /></td><td>Stadion & Sarana Olah Raga</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Sungai13.png" /></td><td>Sungai</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_TamanKota14.png" /></td><td>Taman Kota</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_TambakIkan15.png" /></td><td>Tambak Ikan</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_TegalanLadang16.png" /></td><td>Tegalan/Ladang</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_TempatPenimbunandanPembuanganSampah17.png" /></td><td>Tempat Penimbunan dan Pembuangan Sampah</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Terminal18.png" /></td><td>Terminal</td></tr><tr><td style="text-align: center;"><img src="legend/Penutup_Lahan_1_Waduk19.png" /></td><td>Waduk</td></tr></table>', layer: layer_Penutup_Lahan_1},
+            {label: "Google Road", layer: layer_GoogleRoad_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: false, 
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }  
+        });       
+        setBounds();
+		var scale = L.control.scale({
+		metric:true,
+		imperial: false,
+		});
+		scale.addTo(map);
+        </script>        
+    </body>
+</html>
